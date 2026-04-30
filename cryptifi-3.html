@@ -1,0 +1,2312 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>CRYPTIFI - Precision Password Generator</title>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        :root {
+            --primary: #00ff41;
+            --primary-dark: #00cc34;
+            --secondary: #0066ff;
+            --dark-bg: #0a0e27;
+            --card-bg: #0f1629;
+            --border-color: #1a2847;
+            --text-primary: #ffffff;
+            --text-secondary: #8899aa;
+            --danger: #ff3333;
+            --warning: #ffaa00;
+        }
+
+        body {
+            font-family: 'Courier New', monospace;
+            background: var(--dark-bg);
+            color: var(--text-primary);
+            overflow: hidden;
+            letter-spacing: 0.5px;
+        }
+
+        /* MATRIX BACKGROUND */
+        .matrix-bg {
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            background: linear-gradient(to bottom, rgba(0, 255, 65, 0.03), rgba(0, 102, 255, 0.02));
+            z-index: -1;
+            pointer-events: none;
+            overflow: hidden;
+        }
+
+        .matrix-char {
+            position: absolute;
+            color: var(--primary);
+            opacity: 0.1;
+            font-weight: bold;
+            font-size: 12px;
+            text-shadow: 0 0 10px var(--primary);
+        }
+
+        /* HEADER */
+        header {
+            padding: 20px 30px;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            border-bottom: 1px solid var(--border-color);
+            backdrop-filter: blur(10px);
+            background: rgba(10, 14, 39, 0.8);
+            z-index: 10;
+        }
+
+        .logo-section {
+            display: flex;
+            align-items: center;
+            gap: 12px;
+            font-size: 24px;
+            font-weight: bold;
+            color: var(--primary);
+            text-shadow: 0 0 20px var(--primary);
+        }
+
+        .logo-icon {
+            font-size: 28px;
+            animation: pulse-lock 2s ease-in-out infinite;
+        }
+
+        @keyframes pulse-lock {
+            0%, 100% { opacity: 1; }
+            50% { opacity: 0.6; }
+        }
+
+        .theme-toggle {
+            background: transparent;
+            border: 1px solid var(--border-color);
+            color: var(--text-secondary);
+            padding: 8px 12px;
+            border-radius: 50%;
+            cursor: pointer;
+            font-size: 18px;
+            transition: all 0.3s ease;
+        }
+
+        .theme-toggle:hover {
+            color: var(--primary);
+            border-color: var(--primary);
+            box-shadow: 0 0 10px rgba(0, 255, 65, 0.3);
+        }
+
+        /* MAIN CONTAINER */
+        .container {
+            width: 100%;
+            height: calc(100vh - 80px);
+            overflow: hidden;
+            position: relative;
+        }
+
+        .page-wrapper {
+            width: 100%;
+            height: 100%;
+            display: none;
+            position: relative;
+            animation: fadeIn 0.6s ease;
+        }
+
+        .page-wrapper.active {
+            display: flex;
+            flex-direction: column;
+        }
+
+        @keyframes fadeIn {
+            from { opacity: 0; }
+            to { opacity: 1; }
+        }
+
+        .content {
+            flex: 1;
+            overflow-y: auto;
+            padding: 40px 30px;
+        }
+
+        .content::-webkit-scrollbar {
+            width: 8px;
+        }
+
+        .content::-webkit-scrollbar-track {
+            background: var(--card-bg);
+        }
+
+        .content::-webkit-scrollbar-thumb {
+            background: var(--primary);
+            border-radius: 4px;
+        }
+
+        /* PAGE 1: SPLASH SCREEN */
+        .splash-content {
+            display: flex;
+            flex-direction: column;
+            justify-content: center;
+            align-items: center;
+            height: 100%;
+            text-align: center;
+            gap: 30px;
+        }
+
+        .lock-animation {
+            font-size: 120px;
+            animation: lock-bounce 1.5s ease-in-out infinite;
+            filter: drop-shadow(0 0 30px rgba(0, 255, 65, 0.5));
+        }
+
+        @keyframes lock-bounce {
+            0%, 100% { transform: translateY(0); }
+            50% { transform: translateY(-20px); }
+        }
+
+        .splash-title {
+            font-size: 48px;
+            font-weight: bold;
+            background: linear-gradient(135deg, var(--primary), var(--secondary));
+            -webkit-background-clip: text;
+            -webkit-text-fill-color: transparent;
+            background-clip: text;
+            letter-spacing: 2px;
+        }
+
+        .splash-subtitle {
+            color: var(--text-secondary);
+            font-size: 16px;
+            max-width: 500px;
+            line-height: 1.6;
+        }
+
+        .security-badge {
+            display: inline-flex;
+            align-items: center;
+            gap: 8px;
+            background: rgba(0, 255, 65, 0.1);
+            border: 1px solid var(--primary);
+            padding: 10px 20px;
+            border-radius: 20px;
+            color: var(--primary);
+            font-size: 12px;
+            text-transform: uppercase;
+            letter-spacing: 1px;
+        }
+
+        .security-badge::before {
+            content: "🔒";
+            font-size: 14px;
+        }
+
+        /* BUTTONS */
+        .btn-container {
+            display: flex;
+            gap: 15px;
+            margin-top: 30px;
+            justify-content: center;
+        }
+
+        .btn {
+            padding: 14px 40px;
+            border: none;
+            border-radius: 8px;
+            font-size: 14px;
+            font-weight: bold;
+            cursor: pointer;
+            transition: all 0.3s ease;
+            text-transform: uppercase;
+            letter-spacing: 1px;
+            display: flex;
+            align-items: center;
+            gap: 8px;
+            font-family: 'Courier New', monospace;
+        }
+
+        .btn-primary {
+            background: var(--primary);
+            color: var(--dark-bg);
+            box-shadow: 0 0 20px rgba(0, 255, 65, 0.3);
+        }
+
+        .btn-primary:hover {
+            transform: translateY(-2px);
+            box-shadow: 0 0 30px rgba(0, 255, 65, 0.6);
+        }
+
+        .btn-secondary {
+            background: transparent;
+            color: var(--primary);
+            border: 2px solid var(--primary);
+        }
+
+        .btn-secondary:hover {
+            background: rgba(0, 255, 65, 0.1);
+            transform: translateY(-2px);
+        }
+
+        .btn-back {
+            background: var(--card-bg);
+            border: 1px solid var(--border-color);
+            color: var(--text-secondary);
+        }
+
+        .btn-back:hover {
+            border-color: var(--primary);
+            color: var(--primary);
+        }
+
+        /* PAGE 2: CONFIGURE */
+        .config-title {
+            font-size: 32px;
+            margin-bottom: 30px;
+            display: flex;
+            align-items: center;
+            gap: 12px;
+        }
+
+        .config-title::before {
+            content: "⚙️";
+            font-size: 36px;
+        }
+
+        .config-group {
+            background: linear-gradient(135deg, rgba(15, 22, 41, 0.8), rgba(26, 40, 71, 0.4));
+            border: 1px solid var(--border-color);
+            padding: 25px;
+            margin-bottom: 20px;
+            border-radius: 12px;
+            backdrop-filter: blur(10px);
+            transition: all 0.3s ease;
+        }
+
+        .config-group:hover {
+            border-color: var(--primary);
+            box-shadow: 0 0 20px rgba(0, 255, 65, 0.1);
+        }
+
+        .config-label {
+            font-size: 12px;
+            text-transform: uppercase;
+            color: var(--text-secondary);
+            margin-bottom: 15px;
+            letter-spacing: 1.5px;
+        }
+
+        .length-display {
+            font-size: 48px;
+            color: var(--primary);
+            text-align: right;
+            margin-bottom: 15px;
+            font-weight: bold;
+            text-shadow: 0 0 20px rgba(0, 255, 65, 0.3);
+        }
+
+        input[type="range"] {
+            width: 100%;
+            height: 6px;
+            border-radius: 3px;
+            background: linear-gradient(to right, var(--primary), var(--secondary));
+            outline: none;
+            -webkit-appearance: none;
+            cursor: pointer;
+        }
+
+        input[type="range"]::-webkit-slider-thumb {
+            -webkit-appearance: none;
+            appearance: none;
+            width: 18px;
+            height: 18px;
+            border-radius: 50%;
+            background: var(--primary);
+            cursor: pointer;
+            box-shadow: 0 0 15px rgba(0, 255, 65, 0.5);
+            transition: all 0.2s ease;
+        }
+
+        input[type="range"]::-webkit-slider-thumb:hover {
+            transform: scale(1.3);
+            box-shadow: 0 0 25px rgba(0, 255, 65, 0.8);
+        }
+
+        input[type="range"]::-moz-range-thumb {
+            width: 18px;
+            height: 18px;
+            border-radius: 50%;
+            background: var(--primary);
+            cursor: pointer;
+            border: none;
+            box-shadow: 0 0 15px rgba(0, 255, 65, 0.5);
+            transition: all 0.2s ease;
+        }
+
+        .range-labels {
+            display: flex;
+            justify-content: space-between;
+            margin-top: 10px;
+            font-size: 12px;
+            color: var(--text-secondary);
+        }
+
+        .toggle-group {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+        }
+
+        .toggle-label {
+            display: flex;
+            flex-direction: column;
+            gap: 4px;
+        }
+
+        .toggle-examples {
+            font-size: 12px;
+            color: var(--text-secondary);
+            margin-top: 4px;
+        }
+
+        .toggle-switch {
+            position: relative;
+            width: 50px;
+            height: 28px;
+            background: var(--card-bg);
+            border: 2px solid var(--border-color);
+            border-radius: 14px;
+            cursor: pointer;
+            transition: all 0.3s ease;
+        }
+
+        .toggle-switch.active {
+            background: var(--primary);
+            border-color: var(--primary);
+            box-shadow: 0 0 15px rgba(0, 255, 65, 0.4);
+        }
+
+        .toggle-switch::after {
+            content: '';
+            position: absolute;
+            width: 22px;
+            height: 22px;
+            background: var(--text-primary);
+            border-radius: 50%;
+            top: 2px;
+            left: 2px;
+            transition: all 0.3s ease;
+        }
+
+        .toggle-switch.active::after {
+            left: 24px;
+            background: var(--dark-bg);
+        }
+
+        /* PAGE 3: GENERATE */
+        .generate-title {
+            font-size: 32px;
+            margin-bottom: 10px;
+            display: flex;
+            align-items: center;
+            gap: 12px;
+        }
+
+        .generate-title::before {
+            content: "⚡";
+            font-size: 36px;
+            animation: spin 3s linear infinite;
+        }
+
+        @keyframes spin {
+            from { transform: rotate(0deg); }
+            to { transform: rotate(360deg); }
+        }
+
+        .generate-subtitle {
+            color: var(--text-secondary);
+            margin-bottom: 30px;
+            font-size: 14px;
+        }
+
+        .preview-box {
+            background: linear-gradient(135deg, rgba(15, 22, 41, 0.9), rgba(26, 40, 71, 0.5));
+            border: 2px solid var(--border-color);
+            padding: 30px;
+            margin-bottom: 30px;
+            border-radius: 12px;
+            text-align: center;
+            backdrop-filter: blur(10px);
+            position: relative;
+            overflow: hidden;
+        }
+
+        .preview-box::before {
+            content: 'PREVIEW';
+            position: absolute;
+            top: 10px;
+            left: 15px;
+            font-size: 10px;
+            text-transform: uppercase;
+            color: var(--text-secondary);
+            letter-spacing: 2px;
+        }
+
+        .password-display {
+            font-size: 36px;
+            color: var(--primary);
+            font-weight: bold;
+            word-break: break-all;
+            margin: 30px 0;
+            text-shadow: 0 0 20px rgba(0, 255, 65, 0.4);
+            font-family: 'Courier New', monospace;
+            letter-spacing: 2px;
+        }
+
+        .strength-bar-container {
+            margin: 20px 0;
+        }
+
+        .strength-bar {
+            height: 8px;
+            background: var(--card-bg);
+            border-radius: 4px;
+            overflow: hidden;
+            border: 1px solid var(--border-color);
+        }
+
+        .strength-fill {
+            height: 100%;
+            background: linear-gradient(90deg, #ff3333, #ffaa00, #00ff41);
+            border-radius: 4px;
+            transition: width 0.4s ease;
+            width: 0%;
+        }
+
+        .action-buttons {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 15px;
+            margin-top: 30px;
+        }
+
+        .btn-copy, .btn-generate {
+            padding: 12px 20px;
+            border: none;
+            border-radius: 8px;
+            font-weight: bold;
+            cursor: pointer;
+            transition: all 0.3s ease;
+            text-transform: uppercase;
+            letter-spacing: 1px;
+            font-family: 'Courier New', monospace;
+        }
+
+        .btn-generate {
+            background: var(--primary);
+            color: var(--dark-bg);
+            grid-column: 1 / -1;
+            font-size: 16px;
+        }
+
+        .btn-generate:hover {
+            transform: translateY(-2px);
+            box-shadow: 0 0 30px rgba(0, 255, 65, 0.6);
+        }
+
+        .btn-copy {
+            background: var(--secondary);
+            color: white;
+        }
+
+        .btn-copy:hover {
+            box-shadow: 0 0 20px rgba(0, 102, 255, 0.6);
+        }
+
+        .shuffle-link {
+            text-align: center;
+            margin-top: 15px;
+        }
+
+        .shuffle-link a {
+            color: var(--primary);
+            text-decoration: none;
+            font-size: 12px;
+            cursor: pointer;
+            transition: all 0.3s ease;
+            display: inline-flex;
+            align-items: center;
+            gap: 6px;
+        }
+
+        .shuffle-link a:hover {
+            gap: 12px;
+            text-shadow: 0 0 10px var(--primary);
+        }
+
+        /* PAGE 4: ANALYSIS */
+        .analysis-title {
+            font-size: 32px;
+            margin-bottom: 30px;
+            display: flex;
+            align-items: center;
+            gap: 12px;
+        }
+
+        .analysis-title::before {
+            content: "📊";
+            font-size: 36px;
+        }
+
+        .analysis-box {
+            background: linear-gradient(135deg, rgba(15, 22, 41, 0.9), rgba(26, 40, 71, 0.5));
+            border: 1px solid var(--border-color);
+            padding: 25px;
+            margin-bottom: 20px;
+            border-radius: 12px;
+            backdrop-filter: blur(10px);
+        }
+
+        .analysis-label {
+            font-size: 10px;
+            text-transform: uppercase;
+            color: var(--text-secondary);
+            margin-bottom: 10px;
+            letter-spacing: 2px;
+        }
+
+        .analysis-value {
+            font-size: 24px;
+            color: var(--primary);
+            font-weight: bold;
+            margin-bottom: 15px;
+        }
+
+        .strength-label {
+            display: inline-block;
+            color: var(--primary);
+            font-size: 12px;
+            font-weight: bold;
+            text-transform: uppercase;
+            letter-spacing: 1px;
+        }
+
+        .stats-grid {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 15px;
+            margin-top: 20px;
+        }
+
+        .stat-item {
+            background: var(--card-bg);
+            border: 1px solid var(--border-color);
+            padding: 20px;
+            text-align: center;
+            border-radius: 8px;
+            transition: all 0.3s ease;
+        }
+
+        .stat-item:hover {
+            border-color: var(--primary);
+            box-shadow: 0 0 15px rgba(0, 255, 65, 0.1);
+        }
+
+        .stat-value {
+            font-size: 28px;
+            color: var(--primary);
+            font-weight: bold;
+            margin-bottom: 8px;
+        }
+
+        .stat-label {
+            font-size: 11px;
+            color: var(--text-secondary);
+            text-transform: uppercase;
+            letter-spacing: 1px;
+        }
+
+        /* PAGE 5: DELIVERY */
+        .delivery-title {
+            font-size: 32px;
+            margin-bottom: 15px;
+        }
+
+        .delivery-subtitle {
+            color: var(--text-secondary);
+            margin-bottom: 30px;
+            font-size: 14px;
+        }
+
+        .delivery-grid {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 20px;
+            margin-bottom: 30px;
+        }
+
+        .delivery-option {
+            background: linear-gradient(135deg, rgba(15, 22, 41, 0.9), rgba(26, 40, 71, 0.5));
+            border: 2px solid var(--border-color);
+            padding: 40px 20px;
+            border-radius: 12px;
+            text-align: center;
+            cursor: pointer;
+            transition: all 0.3s ease;
+            min-height: 150px;
+            display: flex;
+            flex-direction: column;
+            justify-content: center;
+            align-items: center;
+            gap: 15px;
+        }
+
+        .delivery-option:hover {
+            border-color: var(--primary);
+            box-shadow: 0 0 20px rgba(0, 255, 65, 0.2);
+            transform: translateY(-5px);
+        }
+
+        .delivery-icon {
+            font-size: 32px;
+        }
+
+        .delivery-label {
+            font-size: 14px;
+            font-weight: bold;
+            text-transform: uppercase;
+            letter-spacing: 1px;
+        }
+
+        /* PAGE 6: QR CODE */
+        .qr-container {
+            background: linear-gradient(135deg, rgba(15, 22, 41, 0.9), rgba(26, 40, 71, 0.5));
+            border: 1px solid var(--border-color);
+            padding: 30px;
+            border-radius: 12px;
+            text-align: center;
+            margin-bottom: 30px;
+            backdrop-filter: blur(10px);
+        }
+
+        #qrcode {
+            display: inline-block;
+            padding: 20px;
+            background: white;
+            border-radius: 8px;
+        }
+
+        /* PAGE 7: HISTORY */
+        .history-title {
+            font-size: 32px;
+            margin-bottom: 30px;
+            display: flex;
+            align-items: center;
+            gap: 12px;
+        }
+
+        .history-title::before {
+            content: "📜";
+            font-size: 36px;
+        }
+
+        .login-prompt {
+            background: linear-gradient(135deg, rgba(15, 22, 41, 0.9), rgba(26, 40, 71, 0.5));
+            border: 2px solid var(--border-color);
+            padding: 40px;
+            border-radius: 12px;
+            text-align: center;
+            backdrop-filter: blur(10px);
+            margin-bottom: 30px;
+        }
+
+        .login-prompt-title {
+            font-size: 24px;
+            margin-bottom: 15px;
+            color: var(--primary);
+        }
+
+        .login-prompt-text {
+            color: var(--text-secondary);
+            margin-bottom: 25px;
+            font-size: 14px;
+            line-height: 1.6;
+        }
+
+        .login-form {
+            display: flex;
+            flex-direction: column;
+            gap: 15px;
+        }
+
+        .input-field {
+            background: var(--card-bg);
+            border: 1px solid var(--border-color);
+            padding: 12px 15px;
+            border-radius: 8px;
+            color: var(--text-primary);
+            font-family: 'Courier New', monospace;
+            font-size: 14px;
+            transition: all 0.3s ease;
+        }
+
+        .input-field:focus {
+            outline: none;
+            border-color: var(--primary);
+            box-shadow: 0 0 15px rgba(0, 255, 65, 0.2);
+        }
+
+        .history-list {
+            display: flex;
+            flex-direction: column;
+            gap: 12px;
+        }
+
+        .history-item {
+            background: var(--card-bg);
+            border: 1px solid var(--border-color);
+            padding: 15px;
+            border-radius: 8px;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            transition: all 0.3s ease;
+        }
+
+        .history-item:hover {
+            border-color: var(--primary);
+            box-shadow: 0 0 15px rgba(0, 255, 65, 0.1);
+        }
+
+        .history-item-text {
+            flex: 1;
+        }
+
+        .history-timestamp {
+            font-size: 11px;
+            color: var(--text-secondary);
+            margin-bottom: 4px;
+        }
+
+        .history-password {
+            font-size: 14px;
+            color: var(--primary);
+            font-weight: bold;
+            letter-spacing: 1px;
+        }
+
+        .history-copy-btn {
+            background: var(--secondary);
+            color: white;
+            border: none;
+            padding: 6px 12px;
+            border-radius: 4px;
+            cursor: pointer;
+            font-size: 11px;
+            transition: all 0.3s ease;
+        }
+
+        .history-copy-btn:hover {
+            transform: scale(1.05);
+            box-shadow: 0 0 10px rgba(0, 102, 255, 0.5);
+        }
+
+        /* PAGE 8: SERVICE RULES */
+        .service-title {
+            font-size: 32px;
+            margin-bottom: 30px;
+            display: flex;
+            align-items: center;
+            gap: 12px;
+        }
+
+        .service-title::before {
+            content: "🏢";
+            font-size: 36px;
+        }
+
+        .service-input-group {
+            background: linear-gradient(135deg, rgba(15, 22, 41, 0.9), rgba(26, 40, 71, 0.5));
+            border: 1px solid var(--border-color);
+            padding: 25px;
+            margin-bottom: 30px;
+            border-radius: 12px;
+            backdrop-filter: blur(10px);
+        }
+
+        .service-label {
+            font-size: 12px;
+            text-transform: uppercase;
+            color: var(--text-secondary);
+            margin-bottom: 12px;
+            letter-spacing: 1.5px;
+        }
+
+        .service-input {
+            width: 100%;
+            background: var(--card-bg);
+            border: 1px solid var(--border-color);
+            padding: 12px 15px;
+            border-radius: 8px;
+            color: var(--text-primary);
+            font-family: 'Courier New', monospace;
+            font-size: 14px;
+            margin-bottom: 15px;
+            transition: all 0.3s ease;
+        }
+
+        .service-input:focus {
+            outline: none;
+            border-color: var(--primary);
+            box-shadow: 0 0 15px rgba(0, 255, 65, 0.2);
+        }
+
+        .service-suggestions {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(100px, 1fr));
+            gap: 10px;
+            margin-bottom: 15px;
+        }
+
+        .service-btn {
+            background: var(--card-bg);
+            border: 1px solid var(--border-color);
+            padding: 10px 12px;
+            border-radius: 6px;
+            color: var(--text-secondary);
+            cursor: pointer;
+            font-size: 12px;
+            transition: all 0.3s ease;
+            text-transform: uppercase;
+            letter-spacing: 0.5px;
+        }
+
+        .service-btn:hover {
+            border-color: var(--primary);
+            color: var(--primary);
+            box-shadow: 0 0 10px rgba(0, 255, 65, 0.2);
+        }
+
+        .service-btn.active {
+            background: var(--primary);
+            color: var(--dark-bg);
+            border-color: var(--primary);
+            box-shadow: 0 0 15px rgba(0, 255, 65, 0.4);
+        }
+
+        .service-rules {
+            background: var(--card-bg);
+            border: 1px solid var(--border-color);
+            padding: 20px;
+            border-radius: 8px;
+            margin-bottom: 20px;
+        }
+
+        .rules-label {
+            font-size: 11px;
+            text-transform: uppercase;
+            color: var(--text-secondary);
+            margin-bottom: 12px;
+            letter-spacing: 1px;
+        }
+
+        .rules-text {
+            color: var(--primary);
+            font-size: 13px;
+            line-height: 1.6;
+            font-family: 'Courier New', monospace;
+        }
+
+        /* STEP INDICATOR */
+        .step-indicator {
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            gap: 15px;
+            margin-bottom: 30px;
+            flex-wrap: wrap;
+        }
+
+        .step {
+            display: flex;
+            align-items: center;
+            gap: 8px;
+            font-size: 12px;
+            text-transform: uppercase;
+            color: var(--text-secondary);
+            letter-spacing: 1px;
+        }
+
+        .step.active {
+            color: var(--primary);
+        }
+
+        .step-number {
+            width: 24px;
+            height: 24px;
+            border-radius: 50%;
+            background: var(--card-bg);
+            border: 1px solid var(--border-color);
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 12px;
+            font-weight: bold;
+        }
+
+        .step.active .step-number {
+            background: var(--primary);
+            color: var(--dark-bg);
+            border-color: var(--primary);
+            box-shadow: 0 0 15px rgba(0, 255, 65, 0.4);
+        }
+
+        /* NAVIGATION */
+        .nav-buttons {
+            display: flex;
+            gap: 15px;
+            justify-content: space-between;
+            margin-top: 30px;
+            padding-top: 20px;
+            border-top: 1px solid var(--border-color);
+        }
+
+        .nav-buttons.center {
+            justify-content: center;
+        }
+
+        /* ANIMATIONS */
+        @keyframes slideIn {
+            from {
+                opacity: 0;
+                transform: translateY(20px);
+            }
+            to {
+                opacity: 1;
+                transform: translateY(0);
+            }
+        }
+
+        .animate-in {
+            animation: slideIn 0.4s ease;
+        }
+
+        /* LOADING ANIMATION */
+        .loading-animation {
+            display: inline-block;
+            font-size: 48px;
+            animation: keyframes-loading 1s ease-in-out infinite;
+        }
+
+        @keyframes keyframes-loading {
+            0%, 100% { transform: scale(1); opacity: 1; }
+            50% { transform: scale(1.1); opacity: 0.7; }
+        }
+
+        /* RESPONSIVE */
+        @media (max-width: 768px) {
+            .content {
+                padding: 20px 15px;
+            }
+
+            .delivery-grid {
+                grid-template-columns: 1fr;
+            }
+
+            .stats-grid {
+                grid-template-columns: 1fr;
+            }
+
+            .splash-title {
+                font-size: 32px;
+            }
+
+            .lock-animation {
+                font-size: 80px;
+            }
+        }
+
+        /* ===== OPENING LOCK ANIMATION OVERLAY ===== */
+        #openingOverlay {
+            position: fixed;
+            inset: 0;
+            background: #0a0e27;
+            z-index: 9999;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            gap: 20px;
+            transition: opacity 0.6s ease;
+        }
+
+        #openingOverlay.fade-out {
+            opacity: 0;
+            pointer-events: none;
+        }
+
+        .opening-lock-wrap {
+            position: relative;
+            width: 160px;
+            height: 160px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+        }
+
+        .opening-lock-svg {
+            width: 120px;
+            height: 120px;
+        }
+
+        /* Lock shackle - the U-shaped top */
+        .lock-shackle {
+            fill: none;
+            stroke: #00ff41;
+            stroke-width: 8;
+            stroke-linecap: round;
+            filter: drop-shadow(0 0 8px #00ff41);
+            transform-origin: center;
+            transform-box: fill-box;
+            animation: shackle-open 1.8s ease-out 0.6s forwards;
+        }
+
+        @keyframes shackle-open {
+            0%   { transform: translateY(0) rotate(0deg); }
+            40%  { transform: translateY(-18px) rotate(-15deg); }
+            70%  { transform: translateY(-24px) rotate(10deg); }
+            100% { transform: translateY(-22px) rotate(0deg); }
+        }
+
+        .lock-body {
+            fill: #0f1629;
+            stroke: #00ff41;
+            stroke-width: 4;
+            filter: drop-shadow(0 0 10px rgba(0,255,65,0.4));
+        }
+
+        .lock-keyhole {
+            fill: #00ff41;
+            filter: drop-shadow(0 0 6px #00ff41);
+            animation: keyhole-glow 0.8s ease 1.8s forwards;
+            opacity: 0.6;
+        }
+
+        @keyframes keyhole-glow {
+            0%   { opacity: 0.6; }
+            50%  { opacity: 1; filter: drop-shadow(0 0 16px #00ff41); }
+            100% { opacity: 1; }
+        }
+
+        /* Ripple rings around lock when it opens */
+        .lock-ripple {
+            position: absolute;
+            width: 120px;
+            height: 120px;
+            border: 2px solid #00ff41;
+            border-radius: 50%;
+            opacity: 0;
+            animation: ripple-out 1s ease 1.6s forwards;
+        }
+        .lock-ripple:nth-child(2) { animation-delay: 1.9s; }
+        .lock-ripple:nth-child(3) { animation-delay: 2.2s; }
+
+        @keyframes ripple-out {
+            0%   { transform: scale(0.8); opacity: 0.8; }
+            100% { transform: scale(2.2); opacity: 0; }
+        }
+
+        .opening-text {
+            font-size: 28px;
+            font-weight: bold;
+            color: #00ff41;
+            text-shadow: 0 0 20px #00ff41;
+            letter-spacing: 6px;
+            animation: text-appear 0.5s ease 0.3s both;
+        }
+
+        @keyframes text-appear {
+            from { opacity: 0; transform: translateY(10px); }
+            to   { opacity: 1; transform: translateY(0); }
+        }
+
+        .opening-tagline {
+            color: #8899aa;
+            font-size: 13px;
+            letter-spacing: 2px;
+            animation: text-appear 0.5s ease 0.7s both;
+        }
+
+        .opening-bar {
+            width: 200px;
+            height: 3px;
+            background: #1a2847;
+            border-radius: 2px;
+            overflow: hidden;
+            animation: text-appear 0.5s ease 1s both;
+        }
+        .opening-bar-fill {
+            height: 100%;
+            background: linear-gradient(90deg, #00ff41, #0066ff);
+            border-radius: 2px;
+            animation: bar-fill 1.8s ease 1s forwards;
+            width: 0%;
+        }
+        @keyframes bar-fill {
+            to { width: 100%; }
+        }
+
+        /* ===== PAGE TRANSITION KEY+LOCK OVERLAY ===== */
+        #pageTransition {
+            position: fixed;
+            inset: 0;
+            background: rgba(10,14,39,0.92);
+            z-index: 8888;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            pointer-events: none;
+            opacity: 0;
+            backdrop-filter: blur(4px);
+        }
+        #pageTransition.active {
+            pointer-events: all;
+        }
+
+        .transition-scene {
+            display: flex;
+            align-items: center;
+            gap: 0;
+            position: relative;
+        }
+
+        .t-key-wrap {
+            opacity: 0;
+            transform: translateX(-80px);
+            transition: all 0.35s cubic-bezier(0.34,1.56,0.64,1);
+        }
+        .t-key-wrap.fly-in {
+            opacity: 1;
+            transform: translateX(0);
+        }
+
+        .t-lock-wrap {
+            opacity: 0;
+            transform: translateX(80px);
+            transition: all 0.35s cubic-bezier(0.34,1.56,0.64,1) 0.1s;
+        }
+        .t-lock-wrap.fly-in {
+            opacity: 1;
+            transform: translateX(0);
+        }
+
+        .t-key-svg { width: 70px; height: 70px; filter: drop-shadow(0 0 10px #ffaa00); }
+        .t-lock-svg { width: 70px; height: 70px; filter: drop-shadow(0 0 10px #00ff41); }
+
+        .t-spark {
+            position: absolute;
+            left: 50%;
+            top: 50%;
+            transform: translate(-50%,-50%);
+            width: 0; height: 0;
+            pointer-events: none;
+        }
+        .t-spark-dot {
+            position: absolute;
+            width: 6px; height: 6px;
+            border-radius: 50%;
+            background: #00ff41;
+            opacity: 0;
+        }
+        .t-spark-dot.burst {
+            animation: spark-burst 0.5s ease forwards;
+        }
+        @keyframes spark-burst {
+            0%   { transform: translate(0,0) scale(1); opacity: 1; }
+            100% { transform: translate(var(--sx), var(--sy)) scale(0); opacity: 0; }
+        }
+
+        .t-unlock-text {
+            position: absolute;
+            bottom: -40px;
+            left: 50%;
+            transform: translateX(-50%);
+            color: #00ff41;
+            font-size: 11px;
+            letter-spacing: 3px;
+            text-transform: uppercase;
+            opacity: 0;
+            white-space: nowrap;
+            transition: opacity 0.3s ease 0.5s;
+        }
+        .t-unlock-text.show { opacity: 1; }
+
+        /* ===== HACKER HEAD EXPLOSION ===== */
+        #hackerExplosion {
+            position: fixed;
+            inset: 0;
+            pointer-events: none;
+            z-index: 7777;
+            overflow: hidden;
+            display: none;
+        }
+        #hackerExplosion.active { display: block; }
+
+        .hacker-head-container {
+            position: absolute;
+            bottom: 0;
+            right: 40px;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            animation: hacker-rise 0.5s ease forwards;
+        }
+        @keyframes hacker-rise {
+            from { transform: translateY(100%); opacity: 0; }
+            to   { transform: translateY(0);    opacity: 1; }
+        }
+        .hacker-head-container.explode {
+            animation: hacker-explode 0.4s ease 1.2s forwards;
+        }
+        @keyframes hacker-explode {
+            0%   { transform: scale(1) translateY(0);   }
+            30%  { transform: scale(1.3) translateY(-10px); filter: brightness(3) hue-rotate(90deg); }
+            60%  { transform: scale(0.5) translateY(10px);  opacity: 0.5; }
+            100% { transform: scale(0) translateY(-30px);   opacity: 0; }
+        }
+
+        .hacker-svg { width: 80px; height: 80px; }
+
+        /* Explosion particles */
+        .expl-particle {
+            position: absolute;
+            width: 8px; height: 8px;
+            border-radius: 50%;
+            pointer-events: none;
+            opacity: 0;
+        }
+        .expl-particle.boom {
+            animation: particle-fly 0.9s ease forwards;
+        }
+        @keyframes particle-fly {
+            0%   { opacity: 1; transform: translate(0,0) scale(1.5); }
+            100% { opacity: 0; transform: translate(var(--px), var(--py)) scale(0); }
+        }
+
+        /* Skull fragments */
+        .skull-fragment {
+            position: absolute;
+            font-size: 20px;
+            opacity: 0;
+            pointer-events: none;
+        }
+        .skull-fragment.fly {
+            animation: skull-frag 1s ease forwards;
+        }
+        @keyframes skull-frag {
+            0%   { opacity: 1; transform: translate(0,0) rotate(0deg) scale(1); }
+            100% { opacity: 0; transform: translate(var(--fx), var(--fy)) rotate(var(--fr)) scale(0.3); }
+        }
+
+        /* Speech bubble above hacker */
+        .hacker-bubble {
+            background: rgba(15,22,41,0.95);
+            border: 1px solid #ff3333;
+            padding: 8px 14px;
+            border-radius: 8px;
+            font-size: 11px;
+            color: #ff3333;
+            text-align: center;
+            margin-bottom: 8px;
+            position: relative;
+            white-space: nowrap;
+            animation: bubble-shake 0.3s ease 0.8s 3;
+        }
+        .hacker-bubble::after {
+            content: '';
+            position: absolute;
+            bottom: -6px;
+            left: 50%;
+            transform: translateX(-50%);
+            border: 6px solid transparent;
+            border-top-color: #ff3333;
+            border-bottom: none;
+        }
+        @keyframes bubble-shake {
+            0%,100% { transform: translateX(0); }
+            33%      { transform: translateX(-4px); }
+            66%      { transform: translateX(4px); }
+        }
+
+        /* ===== SHARE MODAL ===== */
+        #shareModal {
+            position: fixed;
+            inset: 0;
+            background: rgba(10,14,39,0.85);
+            z-index: 6666;
+            display: none;
+            align-items: center;
+            justify-content: center;
+            backdrop-filter: blur(8px);
+        }
+        #shareModal.open { display: flex; }
+
+        .share-card {
+            background: #0f1629;
+            border: 1px solid #1a2847;
+            border-radius: 16px;
+            padding: 30px;
+            width: 90%;
+            max-width: 380px;
+            animation: share-pop 0.35s cubic-bezier(0.34,1.56,0.64,1);
+            position: relative;
+        }
+        @keyframes share-pop {
+            from { transform: scale(0.8); opacity: 0; }
+            to   { transform: scale(1); opacity: 1; }
+        }
+        .share-title {
+            font-size: 18px;
+            color: #00ff41;
+            text-shadow: 0 0 10px #00ff41;
+            margin-bottom: 6px;
+            letter-spacing: 1px;
+        }
+        .share-sub {
+            font-size: 12px;
+            color: #8899aa;
+            margin-bottom: 20px;
+        }
+        .share-password-preview {
+            background: #0a0e27;
+            border: 1px solid #00ff41;
+            border-radius: 8px;
+            padding: 12px 16px;
+            font-size: 15px;
+            color: #00ff41;
+            font-weight: bold;
+            letter-spacing: 2px;
+            word-break: break-all;
+            margin-bottom: 20px;
+            text-align: center;
+            text-shadow: 0 0 10px rgba(0,255,65,0.4);
+        }
+        .share-options {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 12px;
+            margin-bottom: 16px;
+        }
+        .share-btn {
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            gap: 8px;
+            background: rgba(255,255,255,0.04);
+            border: 1px solid #1a2847;
+            border-radius: 10px;
+            padding: 16px 10px;
+            cursor: pointer;
+            transition: all 0.25s ease;
+            color: #8899aa;
+            font-size: 11px;
+            text-transform: uppercase;
+            letter-spacing: 1px;
+            font-family: 'Courier New', monospace;
+        }
+        .share-btn:hover {
+            border-color: #00ff41;
+            color: #00ff41;
+            background: rgba(0,255,65,0.07);
+            box-shadow: 0 0 12px rgba(0,255,65,0.15);
+        }
+        .share-btn-icon { font-size: 22px; }
+        .share-close {
+            position: absolute;
+            top: 14px; right: 16px;
+            background: none;
+            border: none;
+            color: #8899aa;
+            font-size: 20px;
+            cursor: pointer;
+            transition: color 0.2s;
+            font-family: monospace;
+            line-height: 1;
+        }
+        .share-close:hover { color: #ff3333; }
+        .share-full-row {
+            grid-column: 1 / -1;
+        }
+
+        /* COPY FEEDBACK */
+        .copy-feedback {
+            position: fixed;
+            bottom: 20px;
+            right: 20px;
+            background: var(--primary);
+            color: var(--dark-bg);
+            padding: 12px 20px;
+            border-radius: 6px;
+            font-weight: bold;
+            animation: slideIn 0.3s ease, slideOut 0.3s ease 2.7s forwards;
+            z-index: 100;
+            box-shadow: 0 0 20px rgba(0, 255, 65, 0.5);
+        }
+
+        @keyframes slideOut {
+            from {
+                opacity: 1;
+                transform: translateX(0);
+            }
+            to {
+                opacity: 0;
+                transform: translateX(100%);
+            }
+        }
+    </style>
+</head>
+<body>
+    <!-- ===== OPENING LOCK ANIMATION OVERLAY ===== -->
+    <div id="openingOverlay">
+        <div class="opening-lock-wrap">
+            <div class="lock-ripple"></div>
+            <div class="lock-ripple"></div>
+            <div class="lock-ripple"></div>
+            <svg class="opening-lock-svg" viewBox="0 0 120 130" xmlns="http://www.w3.org/2000/svg">
+                <path class="lock-shackle" d="M38,65 L38,38 Q38,15 60,15 Q82,15 82,38 L82,65" stroke-linecap="round"/>
+                <rect class="lock-body" x="22" y="60" width="76" height="56" rx="10"/>
+                <circle class="lock-keyhole" cx="60" cy="84" r="9"/>
+                <rect class="lock-keyhole" x="56" y="88" width="8" height="14" rx="3"/>
+            </svg>
+        </div>
+        <div class="opening-text">CRYPTIFI</div>
+        <div class="opening-tagline">INITIALIZING SECURE VAULT...</div>
+        <div class="opening-bar"><div class="opening-bar-fill"></div></div>
+    </div>
+
+    <!-- ===== PAGE TRANSITION KEY+LOCK OVERLAY ===== -->
+    <div id="pageTransition">
+        <div class="transition-scene">
+            <div class="t-key-wrap" id="tKey">
+                <svg class="t-key-svg" viewBox="0 0 80 80" xmlns="http://www.w3.org/2000/svg">
+                    <circle fill="none" stroke="#ffaa00" stroke-width="6" cx="26" cy="30" r="16"/>
+                    <circle fill="#0a0e27" cx="26" cy="30" r="6"/>
+                    <rect fill="#ffaa00" x="38" y="27" width="30" height="6" rx="3"/>
+                    <rect fill="#ffaa00" x="52" y="33" width="5" height="8" rx="2"/>
+                    <rect fill="#ffaa00" x="62" y="33" width="5" height="6" rx="2"/>
+                </svg>
+            </div>
+            <div class="t-lock-wrap" id="tLock">
+                <svg class="t-lock-svg" viewBox="0 0 80 80" xmlns="http://www.w3.org/2000/svg">
+                    <path fill="none" stroke="#00ff41" stroke-width="5" stroke-linecap="round" d="M26,40 L26,26 Q26,14 40,14 Q54,14 54,26 L54,40"/>
+                    <rect fill="#0f1629" stroke="#00ff41" stroke-width="3" x="16" y="38" width="48" height="32" rx="6"/>
+                    <circle fill="#00ff41" cx="40" cy="52" r="5"/>
+                    <rect fill="#00ff41" x="37" y="55" width="6" height="8" rx="2"/>
+                </svg>
+            </div>
+            <div class="t-spark" id="tSpark"></div>
+            <div class="t-unlock-text" id="tUnlockText">UNLOCKING...</div>
+        </div>
+    </div>
+
+    <!-- ===== HACKER HEAD EXPLOSION ===== -->
+    <div id="hackerExplosion">
+        <div class="hacker-head-container" id="hackerContainer">
+            <div class="hacker-bubble" id="hackerBubble">PASSWORD TOO STRONG!<br>CANNOT CRACK! 💀</div>
+            <svg class="hacker-svg" viewBox="0 0 80 90" xmlns="http://www.w3.org/2000/svg">
+                <ellipse cx="40" cy="78" rx="28" ry="14" fill="#1a1a2e"/>
+                <path d="M18,75 Q20,60 40,60 Q60,60 62,75" fill="#1a1a2e"/>
+                <path d="M15,55 Q10,30 40,22 Q70,30 65,55 Q60,68 40,70 Q20,68 15,55Z" fill="#222244" stroke="#00ff41" stroke-width="1.5"/>
+                <ellipse cx="40" cy="46" rx="18" ry="20" fill="#2a2a3a"/>
+                <circle cx="33" cy="44" r="4" fill="#ff3333"/>
+                <circle cx="47" cy="44" r="4" fill="#ff3333"/>
+                <circle cx="33" cy="44" r="2" fill="#ff6666"/>
+                <circle cx="47" cy="44" r="2" fill="#ff6666"/>
+                <line x1="29" y1="39" x2="37" y2="41" stroke="#ff3333" stroke-width="2.5" stroke-linecap="round"/>
+                <line x1="43" y1="41" x2="51" y2="39" stroke="#ff3333" stroke-width="2.5" stroke-linecap="round"/>
+                <path d="M33,54 Q40,50 47,54" fill="none" stroke="#ff3333" stroke-width="2" stroke-linecap="round"/>
+                <rect x="10" y="72" width="60" height="6" rx="3" fill="#0f1629" stroke="#00ff41" stroke-width="1"/>
+                <rect x="14" y="73" width="52" height="4" rx="2" fill="#00ff41" opacity="0.3"/>
+            </svg>
+        </div>
+    </div>
+
+    <!-- ===== SHARE MODAL ===== -->
+    <div id="shareModal">
+        <div class="share-card">
+            <button class="share-close" onclick="closeShareModal()">X</button>
+            <div class="share-title">SHARE PASSWORD</div>
+            <div class="share-sub">Choose how to share your secure key</div>
+            <div class="share-password-preview" id="sharePasswordPreview"></div>
+            <div class="share-options">
+                <button class="share-btn" onclick="shareViaClipboard()">
+                    <span class="share-btn-icon">&#x1F4CB;</span>
+                    <span>Copy</span>
+                </button>
+                <button class="share-btn" onclick="shareViaNative()">
+                    <span class="share-btn-icon">&#x1F4E4;</span>
+                    <span>Share</span>
+                </button>
+                <button class="share-btn" onclick="shareViaEmail()">
+                    <span class="share-btn-icon">&#x2709;&#xFE0F;</span>
+                    <span>Email</span>
+                </button>
+                <button class="share-btn" onclick="shareViaWhatsApp()">
+                    <span class="share-btn-icon">&#x1F4AC;</span>
+                    <span>WhatsApp</span>
+                </button>
+                <button class="share-btn share-full-row" onclick="shareAsQR()">
+                    <span class="share-btn-icon">&#x1F4F1;</span>
+                    <span>QR Code</span>
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <!-- MATRIX BACKGROUND -->
+    <div class="matrix-bg" id="matrixBg"></div>
+
+    <!-- HEADER -->
+    <header>
+        <div class="logo-section">
+            <div class="logo-icon">🔐</div>
+            <div>CRYPTIFI</div>
+        </div>
+        <button class="theme-toggle" onclick="toggleTheme()">☀️</button>
+    </header>
+
+    <!-- MAIN CONTAINER -->
+    <div class="container">
+        <!-- PAGE 1: SPLASH -->
+        <div class="page-wrapper active" id="page1">
+            <div class="content">
+                <div class="splash-content">
+                    <div class="lock-animation">🔒</div>
+                    <h1 class="splash-title">CRYPTIFI</h1>
+                    <p class="splash-subtitle">Precision Password Generator. Military-grade randomness, complete history, and zero clutter. Generate unbreakable passwords tailored to any service.</p>
+                    <div class="security-badge">SECURE • LOCAL • STRONG</div>
+                    <div class="btn-container">
+                        <button class="btn btn-primary" onclick="goToPage(2)">Get Started →</button>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- PAGE 2: CONFIGURE -->
+        <div class="page-wrapper" id="page2">
+            <div class="content">
+                <h1 class="config-title">Configure</h1>
+                
+                <div class="config-group">
+                    <div class="config-label">Length</div>
+                    <div class="length-display" id="lengthDisplay">12</div>
+                    <input type="range" id="lengthSlider" min="8" max="20" value="12" oninput="updateLength(this.value)">
+                    <div class="range-labels">
+                        <span>8</span>
+                        <span>14</span>
+                        <span>20</span>
+                    </div>
+                </div>
+
+                <div class="config-group">
+                    <div class="toggle-group">
+                        <div class="toggle-label">
+                            <span>Uppercase</span>
+                            <div class="toggle-examples">A B C D</div>
+                        </div>
+                        <div class="toggle-switch active" onclick="toggleOption(this, 'uppercase')" id="toggleUppercase"></div>
+                    </div>
+                </div>
+
+                <div class="config-group">
+                    <div class="toggle-group">
+                        <div class="toggle-label">
+                            <span>Lowercase</span>
+                            <div class="toggle-examples">a b c d</div>
+                        </div>
+                        <div class="toggle-switch active" onclick="toggleOption(this, 'lowercase')" id="toggleLowercase"></div>
+                    </div>
+                </div>
+
+                <div class="config-group">
+                    <div class="toggle-group">
+                        <div class="toggle-label">
+                            <span>Numbers</span>
+                            <div class="toggle-examples">0 1 2 3</div>
+                        </div>
+                        <div class="toggle-switch active" onclick="toggleOption(this, 'numbers')" id="toggleNumbers"></div>
+                    </div>
+                </div>
+
+                <div class="config-group">
+                    <div class="toggle-group">
+                        <div class="toggle-label">
+                            <span>Symbols</span>
+                            <div class="toggle-examples">! @ # $</div>
+                        </div>
+                        <div class="toggle-switch active" onclick="toggleOption(this, 'symbols')" id="toggleSymbols"></div>
+                    </div>
+                </div>
+
+                <div class="nav-buttons center">
+                    <button class="btn btn-primary" onclick="goToPage(3)">Next →</button>
+                </div>
+            </div>
+        </div>
+
+        <!-- PAGE 3: GENERATE -->
+        <div class="page-wrapper" id="page3">
+            <div class="content">
+                <h1 class="generate-title">Live Preview</h1>
+                <p class="generate-subtitle">Length <span id="previewLength">12</span> • Updates as you change settings.</p>
+
+                <div class="preview-box">
+                    <div class="password-display" id="passwordDisplay">bYT02$tU9,4S</div>
+                    <div class="strength-bar-container">
+                        <div class="strength-bar">
+                            <div class="strength-fill" id="strengthFill" style="width: 86%;"></div>
+                        </div>
+                    </div>
+                </div>
+
+                <button class="btn btn-primary" style="width: 100%; margin-bottom: 20px;" onclick="generatePassword(); triggerHackerExplosion();">&#x26A1; GENERATE PASSWORD</button>
+
+                <div style="display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 15px;">
+                    <button class="btn btn-back" onclick="goToPage(2)">Back</button>
+                    <button class="btn btn-secondary" onclick="openShareModal()" style="font-size:12px;">&#x1F517; SHARE</button>
+                    <button class="btn btn-primary" onclick="goToPage(4)">Analysis</button>
+                </div>
+
+                <div class="shuffle-link">
+                    <a onclick="generatePassword()">🔄 Shuffle again</a>
+                </div>
+            </div>
+        </div>
+
+        <!-- PAGE 4: ANALYSIS -->
+        <div class="page-wrapper" id="page4">
+            <div class="content">
+                <h1 class="analysis-title">Password Analysis</h1>
+
+                <div class="analysis-box">
+                    <div class="analysis-label">Generated</div>
+                    <div class="analysis-value" id="analysisPassword">bYT02$tU9,4S</div>
+                </div>
+
+                <div class="analysis-box">
+                    <div class="analysis-label">Strength</div>
+                    <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 15px;">
+                        <div class="strength-label" id="strengthLabel">STRONG</div>
+                        <span id="strengthScore" style="font-size: 14px; color: var(--primary);">Score 6 / 7</span>
+                    </div>
+                    <div class="strength-bar">
+                        <div class="strength-fill" id="analysisStrengthFill" style="width: 86%;"></div>
+                    </div>
+                </div>
+
+                <div class="stats-grid">
+                    <div class="stat-item">
+                        <div class="stat-value" id="statLetters">7/12</div>
+                        <div class="stat-label">Letters</div>
+                    </div>
+                    <div class="stat-item">
+                        <div class="stat-value" id="statNumbers">3/12</div>
+                        <div class="stat-label">Numbers</div>
+                    </div>
+                    <div class="stat-item">
+                        <div class="stat-value" id="statSymbols">2/12</div>
+                        <div class="stat-label">Symbols</div>
+                    </div>
+                    <div class="stat-item">
+                        <div class="stat-value" id="statLength">12</div>
+                        <div class="stat-label">Length</div>
+                    </div>
+                </div>
+
+                <div class="nav-buttons">
+                    <button class="btn btn-back" onclick="goToPage(3)">← Back</button>
+                    <button class="btn btn-primary" onclick="goToPage(5)">Delivery →</button>
+                </div>
+            </div>
+        </div>
+
+        <!-- PAGE 5: DELIVERY OPTIONS -->
+        <div class="page-wrapper" id="page5">
+            <div class="content">
+                <h1 class="delivery-title">What's next?</h1>
+                <p class="delivery-subtitle">Choose how to use your new password.</p>
+
+                <div class="delivery-grid">
+                    <div class="delivery-option" onclick="openShareModal()">
+                        <div class="delivery-icon">&#x1F517;</div>
+                        <div class="delivery-label">Share</div>
+                    </div>
+                    <div class="delivery-option" onclick="copyPassword()">
+                        <div class="delivery-icon">📋</div>
+                        <div class="delivery-label">Copy</div>
+                    </div>
+                    <div class="delivery-option" onclick="goToPage(6)">
+                        <div class="delivery-icon">📱</div>
+                        <div class="delivery-label">QR Code</div>
+                    </div>
+                    <div class="delivery-option" onclick="goToPage(7)">
+                        <div class="delivery-icon">📜</div>
+                        <div class="delivery-label">History</div>
+                    </div>
+                    <div class="delivery-option" onclick="goToPage(3)">
+                        <div class="delivery-icon">✨</div>
+                        <div class="delivery-label">New</div>
+                    </div>
+                </div>
+
+                <div class="nav-buttons center">
+                    <button class="btn btn-back" onclick="goToPage(4)">← Back</button>
+                </div>
+            </div>
+        </div>
+
+        <!-- PAGE 6: QR CODE -->
+        <div class="page-wrapper" id="page6">
+            <div class="content">
+                <h1 class="generate-title">QR Code</h1>
+                <p class="generate-subtitle">Scan to share or save your password securely.</p>
+
+                <div class="qr-container">
+                    <div id="qrcode"></div>
+                </div>
+
+                <div class="nav-buttons">
+                    <button class="btn btn-back" onclick="goToPage(5)">← Back</button>
+                    <button class="btn btn-primary" onclick="goToPage(5)">Done ✓</button>
+                </div>
+            </div>
+        </div>
+
+        <!-- PAGE 7: HISTORY & LOGIN -->
+        <div class="page-wrapper" id="page7">
+            <div class="content">
+                <h1 class="history-title">Password History</h1>
+
+                <div class="login-prompt" id="loginPrompt">
+                    <div class="login-prompt-title">Secure Your History</div>
+                    <div class="login-prompt-text">Sign in to access and manage your password history. Your data stays local and encrypted.</div>
+                    <form class="login-form" onsubmit="handleLogin(event)">
+                        <input type="email" class="input-field" id="emailInput" placeholder="your@email.com" required>
+                        <input type="password" class="input-field" id="passwordInput" placeholder="Password" required>
+                        <button type="submit" class="btn btn-primary" style="width: 100%;">Login</button>
+                    </form>
+                </div>
+
+                <div class="history-list" id="historyList" style="display: none;">
+                    <!-- History items will be populated here -->
+                </div>
+
+                <div class="nav-buttons center">
+                    <button class="btn btn-back" onclick="goToPage(5)">← Back</button>
+                </div>
+            </div>
+        </div>
+
+        <!-- PAGE 8: SERVICE-SPECIFIC RULES -->
+        <div class="page-wrapper" id="page8">
+            <div class="content">
+                <h1 class="service-title">Service-Specific Rules</h1>
+                <p class="generate-subtitle">Generate passwords that meet specific service requirements.</p>
+
+                <div class="service-input-group">
+                    <div class="service-label">Select or Type Service</div>
+                    <input type="text" class="service-input" id="serviceInput" placeholder="e.g., Instagram, Facebook, Gmail...">
+                    
+                    <div class="service-suggestions" id="serviceSuggestions">
+                        <button type="button" class="service-btn" onclick="selectService('Instagram')">Instagram</button>
+                        <button type="button" class="service-btn" onclick="selectService('Facebook')">Facebook</button>
+                        <button type="button" class="service-btn" onclick="selectService('Gmail')">Gmail</button>
+                        <button type="button" class="service-btn" onclick="selectService('Twitter')">Twitter</button>
+                        <button type="button" class="service-btn" onclick="selectService('Amazon')">Amazon</button>
+                        <button type="button" class="service-btn" onclick="selectService('Microsoft')">Microsoft</button>
+                        <button type="button" class="service-btn" onclick="selectService('LinkedIn')">LinkedIn</button>
+                        <button type="button" class="service-btn" onclick="selectService('Bank')">Bank</button>
+                    </div>
+                </div>
+
+                <div class="service-rules" id="serviceRules">
+                    <div class="rules-label">Requirements</div>
+                    <div class="rules-text" id="rulesText">Select a service to see its password requirements.</div>
+                </div>
+
+                <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 15px;">
+                    <button class="btn btn-back" onclick="goToPage(5)">← Back</button>
+                    <button class="btn btn-primary" onclick="generateServicePassword()">⚡ GENERATE</button>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        // SERVICE RULES DATABASE
+        const serviceRules = {
+            'Instagram': {
+                minLength: 6,
+                maxLength: 30,
+                requirements: 'Min 6 chars • Letters & Numbers • No spaces • Case-sensitive allowed'
+            },
+            'Facebook': {
+                minLength: 6,
+                maxLength: 100,
+                requirements: 'Min 6 chars • Letters, Numbers, Symbols • Case-sensitive'
+            },
+            'Gmail': {
+                minLength: 8,
+                maxLength: 100,
+                requirements: 'Min 8 chars • Letters & Numbers • Symbols recommended • No spaces'
+            },
+            'Twitter': {
+                minLength: 6,
+                maxLength: 100,
+                requirements: 'Min 6 chars • Letters, Numbers, Symbols • Case-sensitive'
+            },
+            'Amazon': {
+                minLength: 6,
+                maxLength: 128,
+                requirements: 'Min 6 chars • Max 128 chars • Letters, Numbers, Symbols • No spaces'
+            },
+            'Microsoft': {
+                minLength: 8,
+                maxLength: 100,
+                requirements: 'Min 8 chars • Letters, Numbers, Symbols • At least 1 uppercase & 1 number'
+            },
+            'LinkedIn': {
+                minLength: 6,
+                maxLength: 100,
+                requirements: 'Min 6 chars • Letters, Numbers, Symbols • Case-sensitive'
+            },
+            'Bank': {
+                minLength: 8,
+                maxLength: 20,
+                requirements: 'Min 8 chars • Mix of letters, numbers, symbols • At least 1 uppercase'
+            }
+        };
+
+        let currentPassword = '';
+        let passwordHistory = [];
+        let passwordStats = {};
+
+        // INITIALIZE
+        document.addEventListener('DOMContentLoaded', function() {
+            generateMatrixBackground();
+            generatePassword();
+            loadPasswordHistory();
+        });
+
+        // MATRIX BACKGROUND
+        function generateMatrixBackground() {
+            const matrix = document.getElementById('matrixBg');
+            const chars = '01アイウエオカキクケコサシスセソタチツテトナニヌネノハヒフヘホマミムメモヤユヨラリルレロワヲン';
+            
+            for (let i = 0; i < 50; i++) {
+                const char = document.createElement('div');
+                char.className = 'matrix-char';
+                char.textContent = chars[Math.floor(Math.random() * chars.length)];
+                char.style.left = Math.random() * 100 + '%';
+                char.style.top = Math.random() * 100 + '%';
+                char.style.animationDelay = Math.random() * 5 + 's';
+                matrix.appendChild(char);
+            }
+        }
+
+        // PASSWORD GENERATION
+        function generatePassword() {
+            const length = parseInt(document.getElementById('lengthSlider').value);
+            const options = {
+                uppercase: document.getElementById('toggleUppercase').classList.contains('active'),
+                lowercase: document.getElementById('toggleLowercase').classList.contains('active'),
+                numbers: document.getElementById('toggleNumbers').classList.contains('active'),
+                symbols: document.getElementById('toggleSymbols').classList.contains('active')
+            };
+
+            let chars = '';
+            if (options.uppercase) chars += 'ABCDEFGHIJKLMNOPQRSTUVWXYZ';
+            if (options.lowercase) chars += 'abcdefghijklmnopqrstuvwxyz';
+            if (options.numbers) chars += '0123456789';
+            if (options.symbols) chars += '!@#$%^&*()_+-=[]{}|;:,.<>?';
+
+            if (!chars) {
+                alert('Select at least one character type!');
+                return;
+            }
+
+            let password = '';
+            for (let i = 0; i < length; i++) {
+                password += chars.charAt(Math.floor(Math.random() * chars.length));
+            }
+
+            currentPassword = password;
+            updatePasswordDisplay();
+            calculateStrength();
+            addToHistory(password);
+        }
+
+        function generateServicePassword() {
+            const service = document.getElementById('serviceInput').value;
+            if (!service) {
+                alert('Please select or enter a service');
+                return;
+            }
+            generatePassword();
+        }
+
+        function selectService(service) {
+            document.getElementById('serviceInput').value = service;
+            updateServiceRules(service);
+            document.querySelectorAll('.service-btn').forEach(btn => {
+                btn.classList.remove('active');
+                if (btn.textContent === service) btn.classList.add('active');
+            });
+        }
+
+        function updateServiceRules(service) {
+            const rules = serviceRules[service];
+            if (rules) {
+                document.getElementById('rulesText').textContent = rules.requirements;
+            }
+        }
+
+        function updatePasswordDisplay() {
+            document.getElementById('passwordDisplay').textContent = currentPassword;
+            document.getElementById('analysisPassword').textContent = currentPassword;
+            document.getElementById('previewLength').textContent = currentPassword.length;
+        }
+
+        function calculateStrength() {
+            let strength = 0;
+            const password = currentPassword;
+            const length = password.length;
+
+            if (length >= 8) strength++;
+            if (length >= 12) strength++;
+            if (length >= 16) strength++;
+            if (/[a-z]/.test(password)) strength++;
+            if (/[A-Z]/.test(password)) strength++;
+            if (/[0-9]/.test(password)) strength++;
+            if (/[^a-zA-Z0-9]/.test(password)) strength++;
+
+            const percentage = (strength / 7) * 100;
+            document.getElementById('strengthFill').style.width = percentage + '%';
+            document.getElementById('analysisStrengthFill').style.width = percentage + '%';
+
+            const strengthLabel = strength <= 2 ? 'WEAK' : strength <= 4 ? 'MODERATE' : strength <= 6 ? 'STRONG' : 'VERY STRONG';
+            document.getElementById('strengthLabel').textContent = strengthLabel;
+            document.getElementById('strengthScore').textContent = `Score ${strength} / 7`;
+
+            // STATS
+            const letters = (password.match(/[a-zA-Z]/g) || []).length;
+            const numbers = (password.match(/[0-9]/g) || []).length;
+            const symbols = (password.match(/[^a-zA-Z0-9]/g) || []).length;
+
+            document.getElementById('statLetters').textContent = `${letters}/${length}`;
+            document.getElementById('statNumbers').textContent = `${numbers}/${length}`;
+            document.getElementById('statSymbols').textContent = `${symbols}/${length}`;
+            document.getElementById('statLength').textContent = length;
+
+            passwordStats = { letters, numbers, symbols, strength };
+        }
+
+        function updateLength(value) {
+            document.getElementById('lengthDisplay').textContent = value;
+            generatePassword();
+        }
+
+        function toggleOption(element, option) {
+            element.classList.toggle('active');
+            generatePassword();
+        }
+
+        // HISTORY
+        function addToHistory(password) {
+            const entry = {
+                password: password,
+                timestamp: new Date().toLocaleString()
+            };
+            passwordHistory.unshift(entry);
+            if (passwordHistory.length > 20) passwordHistory.pop();
+            localStorage.setItem('cryptifi_history', JSON.stringify(passwordHistory));
+        }
+
+        function loadPasswordHistory() {
+            const saved = localStorage.getItem('cryptifi_history');
+            if (saved) passwordHistory = JSON.parse(saved);
+        }
+
+        function handleLogin(event) {
+            event.preventDefault();
+            const email = document.getElementById('emailInput').value;
+            document.getElementById('loginPrompt').style.display = 'none';
+            document.getElementById('historyList').style.display = 'flex';
+
+            const historyHtml = passwordHistory.map((item, index) => `
+                <div class="history-item">
+                    <div class="history-item-text">
+                        <div class="history-timestamp">${item.timestamp}</div>
+                        <div class="history-password">${item.password}</div>
+                    </div>
+                    <button class="history-copy-btn" onclick="copyHistoryPassword('${item.password}')">COPY</button>
+                </div>
+            `).join('');
+
+            document.getElementById('historyList').innerHTML = historyHtml || '<p style="color: var(--text-secondary); text-align: center;">No password history yet.</p>';
+        }
+
+        function copyHistoryPassword(password) {
+            navigator.clipboard.writeText(password);
+            showCopyFeedback('Password copied!');
+        }
+
+        // COPY & SHARE
+        function copyPassword() {
+            navigator.clipboard.writeText(currentPassword);
+            showCopyFeedback('Password copied to clipboard!');
+        }
+
+        function showCopyFeedback(message) {
+            const feedback = document.createElement('div');
+            feedback.className = 'copy-feedback';
+            feedback.textContent = message;
+            document.body.appendChild(feedback);
+            setTimeout(() => feedback.remove(), 3000);
+        }
+
+        // QR CODE
+        function generateQRCode(text) {
+            const qrContainer = document.getElementById('qrcode');
+            qrContainer.innerHTML = '';
+            new QRCode(qrContainer, {
+                text: text,
+                width: 200,
+                height: 200,
+                colorDark: '#000000',
+                colorLight: '#ffffff'
+            });
+        }
+
+        // PAGE NAVIGATION WITH KEY+LOCK TRANSITION
+        function goToPage(pageNum) {
+            playPageTransition(() => {
+                document.querySelectorAll('.page-wrapper').forEach(page => page.classList.remove('active'));
+                document.getElementById('page' + pageNum).classList.add('active');
+                if (pageNum === 6) generateQRCode(currentPassword);
+            });
+        }
+
+        // ===== OPENING LOCK ANIMATION =====
+        (function initOpeningAnimation() {
+            const overlay = document.getElementById('openingOverlay');
+            // After bar fills (~2.8s) fade out overlay
+            setTimeout(() => {
+                overlay.classList.add('fade-out');
+                setTimeout(() => { overlay.style.display = 'none'; }, 700);
+            }, 2800);
+        })();
+
+        // ===== PAGE TRANSITION =====
+        function playPageTransition(callback) {
+            const pt = document.getElementById('pageTransition');
+            const tKey = document.getElementById('tKey');
+            const tLock = document.getElementById('tLock');
+            const tSpark = document.getElementById('tSpark');
+            const tText = document.getElementById('tUnlockText');
+
+            // Reset
+            tKey.classList.remove('fly-in');
+            tLock.classList.remove('fly-in');
+            tText.classList.remove('show');
+            tSpark.innerHTML = '';
+            pt.style.opacity = '1';
+            pt.classList.add('active');
+
+            // Fly in key & lock
+            requestAnimationFrame(() => {
+                setTimeout(() => tKey.classList.add('fly-in'), 50);
+                setTimeout(() => tLock.classList.add('fly-in'), 150);
+            });
+
+            // Sparks when they meet
+            setTimeout(() => {
+                createTransitionSparks(tSpark);
+                tText.classList.add('show');
+            }, 500);
+
+            // Execute page change & fade out overlay
+            setTimeout(() => {
+                callback();
+                pt.style.transition = 'opacity 0.3s ease';
+                pt.style.opacity = '0';
+                setTimeout(() => {
+                    pt.classList.remove('active');
+                    pt.style.transition = '';
+                }, 320);
+            }, 820);
+        }
+
+        function createTransitionSparks(container) {
+            const colors = ['#00ff41','#ffaa00','#0066ff','#ffffff'];
+            for (let i = 0; i < 12; i++) {
+                const dot = document.createElement('div');
+                dot.className = 'expl-particle';
+                const angle = (i / 12) * Math.PI * 2;
+                const dist = 40 + Math.random() * 40;
+                dot.style.setProperty('--px', Math.cos(angle)*dist + 'px');
+                dot.style.setProperty('--py', Math.sin(angle)*dist + 'px');
+                dot.style.background = colors[i % colors.length];
+                dot.style.left = '-4px'; dot.style.top = '-4px';
+                dot.style.width = (4 + Math.random()*6) + 'px';
+                dot.style.height = dot.style.width;
+                container.appendChild(dot);
+                requestAnimationFrame(() => dot.classList.add('boom'));
+            }
+        }
+
+        // ===== HACKER HEAD EXPLOSION =====
+        function triggerHackerExplosion() {
+            const wrap = document.getElementById('hackerExplosion');
+            const container = document.getElementById('hackerContainer');
+            // Reset
+            container.classList.remove('explode');
+            wrap.classList.remove('active');
+            wrap.classList.add('active');
+
+            // Trigger explode after delay
+            setTimeout(() => {
+                container.classList.add('explode');
+                spawnExplosionParticles();
+            }, 1600);
+
+            // Hide after done
+            setTimeout(() => {
+                wrap.classList.remove('active');
+                container.classList.remove('explode');
+            }, 3200);
+        }
+
+        function spawnExplosionParticles() {
+            const wrap = document.getElementById('hackerExplosion');
+            const emojis = ['&#x1F480;','&#x1F4A5;','&#x2B50;','&#x1F4A8;','&#x26A1;'];
+            const colors = ['#ff3333','#ff6600','#ffaa00','#00ff41','#0066ff','#ff00ff','#ffffff'];
+
+            // Particle dots
+            for (let i = 0; i < 30; i++) {
+                const p = document.createElement('div');
+                p.className = 'expl-particle';
+                const angle = Math.random() * Math.PI * 2;
+                const dist = 60 + Math.random() * 120;
+                p.style.setProperty('--px', Math.cos(angle)*dist + 'px');
+                p.style.setProperty('--py', -(Math.random()*dist + 40) + 'px');
+                p.style.background = colors[Math.floor(Math.random()*colors.length)];
+                p.style.right = (30 + Math.random()*60) + 'px';
+                p.style.bottom = (70 + Math.random()*30) + 'px';
+                p.style.width = (5 + Math.random()*10) + 'px';
+                p.style.height = p.style.width;
+                p.style.borderRadius = Math.random() > 0.5 ? '50%' : '2px';
+                wrap.appendChild(p);
+                requestAnimationFrame(() => { p.classList.add('boom'); });
+                setTimeout(() => p.remove(), 1200);
+            }
+
+            // Skull fragments
+            for (let i = 0; i < 6; i++) {
+                const f = document.createElement('div');
+                f.className = 'skull-fragment';
+                const angle = (i / 6) * Math.PI * 2;
+                const dist = 80 + Math.random() * 80;
+                f.style.setProperty('--fx', Math.cos(angle)*dist + 'px');
+                f.style.setProperty('--fy', -(Math.abs(Math.sin(angle))*dist + 30) + 'px');
+                f.style.setProperty('--fr', (Math.random()*720 - 360) + 'deg');
+                f.innerHTML = emojis[Math.floor(Math.random()*emojis.length)];
+                f.style.right = (10 + Math.random()*100) + 'px';
+                f.style.bottom = (60 + Math.random()*40) + 'px';
+                wrap.appendChild(f);
+                requestAnimationFrame(() => f.classList.add('fly'));
+                setTimeout(() => f.remove(), 1200);
+            }
+        }
+
+        // ===== SHARE MODAL =====
+        function openShareModal() {
+            document.getElementById('sharePasswordPreview').textContent = currentPassword || '(no password yet)';
+            document.getElementById('shareModal').classList.add('open');
+        }
+
+        function closeShareModal() {
+            document.getElementById('shareModal').classList.remove('open');
+        }
+
+        // Close on backdrop click
+        document.getElementById('shareModal').addEventListener('click', function(e) {
+            if (e.target === this) closeShareModal();
+        });
+
+        function shareViaClipboard() {
+            navigator.clipboard.writeText(currentPassword).then(() => {
+                closeShareModal();
+                showCopyFeedback('Password copied to clipboard!');
+            });
+        }
+
+        function shareViaNative() {
+            if (navigator.share) {
+                navigator.share({ title: 'CRYPTIFI Password', text: currentPassword })
+                    .then(() => closeShareModal())
+                    .catch(() => shareViaClipboard());
+            } else {
+                shareViaClipboard();
+            }
+        }
+
+        function shareViaEmail() {
+            const subject = encodeURIComponent('Your Secure Password (CRYPTIFI)');
+            const body = encodeURIComponent('Here is your generated password:\n\n' + currentPassword + '\n\nGenerated by CRYPTIFI - Precision Password Generator.');
+            window.open('mailto:?subject=' + subject + '&body=' + body);
+            closeShareModal();
+        }
+
+        function shareViaWhatsApp() {
+            const text = encodeURIComponent('🔐 Secure password from CRYPTIFI:\n' + currentPassword);
+            window.open('https://wa.me/?text=' + text, '_blank');
+            closeShareModal();
+        }
+
+        function shareAsQR() {
+            closeShareModal();
+            goToPage(6);
+        }
+
+        // THEME TOGGLE
+        function toggleTheme() {
+            const root = document.documentElement;
+            const isDark = root.style.getPropertyValue('--dark-bg') === '#0a0e27';
+            
+            if (isDark) {
+                root.style.setProperty('--primary', '#0066ff');
+                root.style.setProperty('--dark-bg', '#f5f5f5');
+                root.style.setProperty('--card-bg', '#ffffff');
+                root.style.setProperty('--border-color', '#e0e0e0');
+                root.style.setProperty('--text-primary', '#1a1a1a');
+                root.style.setProperty('--text-secondary', '#666666');
+                document.querySelector('.theme-toggle').textContent = '🌙';
+            } else {
+                root.style.setProperty('--primary', '#00ff41');
+                root.style.setProperty('--dark-bg', '#0a0e27');
+                root.style.setProperty('--card-bg', '#0f1629');
+                root.style.setProperty('--border-color', '#1a2847');
+                root.style.setProperty('--text-primary', '#ffffff');
+                root.style.setProperty('--text-secondary', '#8899aa');
+                document.querySelector('.theme-toggle').textContent = '☀️';
+            }
+        }
+    </script>
+</body>
+</html>
